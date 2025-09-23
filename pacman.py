@@ -1,580 +1,360 @@
-#Pacman in Python with PyGame
-#https://github.com/hbokmann/Pacman
-  
-import pygame._view
-  
+import pygame
+import math  # для розрахунку відстані
+
+# --- кольори ---
 black = (0,0,0)
 white = (255,255,255)
 blue = (0,0,255)
 green = (0,255,0)
 red = (255,0,0)
 purple = (255,0,255)
-yellow   = ( 255, 255,   0)
+yellow = (255, 255, 0)
 
-Trollicon=pygame.image.load('images/Trollman.png')
+Trollicon = pygame.image.load('images/pacman.png')
 pygame.display.set_icon(Trollicon)
 
-#Add music
 pygame.mixer.init()
-pygame.mixer.music.load('pacman.mp3')
-pygame.mixer.music.play(-1, 0.0)
+# pygame.mixer.music.load('pacman.mp3')
+# pygame.mixer.music.play(-1, 0.0)
 
-# This class represents the bar at the bottom that the player controls
+# --- швидкість руху для всіх об'єктів ---
+SPEED = 15
+
+# --- клас стінки ---
 class Wall(pygame.sprite.Sprite):
-    # Constructor function
     def __init__(self,x,y,width,height, color):
-        # Call the parent's constructor
-        pygame.sprite.Sprite.__init__(self)
-  
-        # Make a blue wall, of the size specified in the parameters
-        self.image = pygame.Surface([width, height])
+        super().__init__()
+        self.image = pygame.Surface([width, height])  # створюємо прямокутник
         self.image.fill(color)
-  
-        # Make our top-left corner the passed-in location.
         self.rect = self.image.get_rect()
         self.rect.top = y
         self.rect.left = x
 
-# This creates all the walls in room 1
+# створюємо кімнату з усіма стінами
 def setupRoomOne(all_sprites_list):
-    # Make the walls. (x_pos, y_pos, width, height)
-    wall_list=pygame.sprite.RenderPlain()
-     
-    # This is a list of walls. Each is in the form [x, y, width, height]
-    walls = [ [0,0,6,600],
-              [0,0,600,6],
-              [0,600,606,6],
-              [600,0,6,606],
-              [300,0,6,66],
-              [60,60,186,6],
-              [360,60,186,6],
-              [60,120,66,6],
-              [60,120,6,126],
-              [180,120,246,6],
-              [300,120,6,66],
-              [480,120,66,6],
-              [540,120,6,126],
-              [120,180,126,6],
-              [120,180,6,126],
-              [360,180,126,6],
-              [480,180,6,126],
-              [180,240,6,126],
-              [180,360,246,6],
-              [420,240,6,126],
-              [240,240,42,6],
-              [324,240,42,6],
-              [240,240,6,66],
-              [240,300,126,6],
-              [360,240,6,66],
-              [0,300,66,6],
-              [540,300,66,6],
-              [60,360,66,6],
-              [60,360,6,186],
-              [480,360,66,6],
-              [540,360,6,186],
-              [120,420,366,6],
-              [120,420,6,66],
-              [480,420,6,66],
-              [180,480,246,6],
-              [300,480,6,66],
-              [120,540,126,6],
-              [360,540,126,6]
-            ]
-     
-    # Loop through the list. Create the wall, add it to the list
+    wall_list = pygame.sprite.RenderPlain()
+    walls = [ [0,0,6,600],[0,0,600,6],[0,600,606,6],[600,0,6,606],
+              [300,0,6,66],[60,60,186,6],[360,60,186,6],[60,120,66,6],
+              [60,120,6,126],[180,120,246,6],[300,120,6,66],[480,120,66,6],
+              [540,120,6,126],[120,180,126,6],[120,180,6,126],[360,180,126,6],
+              [480,180,6,126],[180,240,6,126],[180,360,246,6],[420,240,6,126],
+              [240,240,42,6],[324,240,42,6],[240,240,6,66],[240,300,126,6],
+              [360,240,6,66],[0,300,66,6],[540,300,66,6],[60,360,66,6],
+              [60,360,6,186],[480,360,66,6],[540,360,6,186],[120,420,366,6],
+              [120,420,6,66],[480,420,6,66],[180,480,246,6],[300,480,6,66],
+              [120,540,126,6],[360,540,126,6] ]
+    # додаємо кожну стінку до списку
     for item in walls:
-        wall=Wall(item[0],item[1],item[2],item[3],blue)
+        wall = Wall(item[0], item[1], item[2], item[3], blue)
         wall_list.add(wall)
         all_sprites_list.add(wall)
-         
-    # return our new list
     return wall_list
 
+# створюємо ворота, через які виходять привиди
 def setupGate(all_sprites_list):
-      gate = pygame.sprite.RenderPlain()
-      gate.add(Wall(282,242,42,2,white))
-      all_sprites_list.add(gate)
-      return gate
+    gate = pygame.sprite.RenderPlain()
+    gate.add(Wall(282,242,42,2,white))
+    all_sprites_list.add(gate)
+    return gate
 
-# This class represents the ball        
-# It derives from the "Sprite" class in Pygame
+# --- клас для точок, які збирає pacman ---
 class Block(pygame.sprite.Sprite):
-     
-    # Constructor. Pass in the color of the block, 
-    # and its x and y position
     def __init__(self, color, width, height):
-        # Call the parent class (Sprite) constructor
-        pygame.sprite.Sprite.__init__(self) 
- 
-        # Create an image of the block, and fill it with a color.
-        # This could also be an image loaded from the disk.
+        super().__init__()
         self.image = pygame.Surface([width, height])
         self.image.fill(white)
-        self.image.set_colorkey(white)
-        pygame.draw.ellipse(self.image,color,[0,0,width,height])
- 
-        # Fetch the rectangle object that has the dimensions of the image
-        # image.
-        # Update the position of this object by setting the values 
-        # of rect.x and rect.y
+        self.image.set_colorkey(white)  # фон прозорий
+        pygame.draw.ellipse(self.image,color,[0,0,width,height])  # малюємо кружечок
         self.rect = self.image.get_rect() 
 
-# This class represents the bar at the bottom that the player controls
+# --- клас Пакмена ---
 class Player(pygame.sprite.Sprite):
-  
-    # Set speed vector
     change_x=0
     change_y=0
   
-    # Constructor function
-    def __init__(self,x,y, filename):
-        # Call the parent's constructor
-        pygame.sprite.Sprite.__init__(self)
-   
-        # Set height, width
-        self.image = pygame.image.load(filename).convert()
-  
-        # Make our top-left corner the passed-in location.
+    def __init__(self, x, y, filename):
+        super().__init__()
+        self.original_image = pygame.image.load(filename).convert_alpha()
+        self.image = self.original_image
         self.rect = self.image.get_rect()
         self.rect.top = y
         self.rect.left = x
-        self.prev_x = x
-        self.prev_y = y
 
-    # Clear the speed of the player
-    def prevdirection(self):
-        self.prev_x = self.change_x
-        self.prev_y = self.change_y
+    # змінюємо швидкість pacman
+    def changespeed(self, x, y):
+        self.change_x += x
+        self.change_y += y
+        self.update_direction()
 
-    # Change the speed of the player
-    def changespeed(self,x,y):
-        self.change_x+=x
-        self.change_y+=y
+    # повертаємо спрайт pacman у напрямку руху
+    def update_direction(self):
+        if self.change_x > 0: self.image = self.original_image
+        elif self.change_x < 0: self.image = pygame.transform.flip(self.original_image, True, False)
+        elif self.change_y < 0: self.image = pygame.transform.rotate(self.original_image, 90)
+        elif self.change_y > 0: self.image = pygame.transform.rotate(self.original_image, -90)
           
-    # Find a new position for the player
+    # оновлюємо позицію pacman з перевіркою на стіни і ворота
     def update(self,walls,gate):
-        # Get the old position, in case we need to go back to it
-        
         old_x=self.rect.left
         new_x=old_x+self.change_x
-        prev_x=old_x+self.prev_x
         self.rect.left = new_x
         
         old_y=self.rect.top
         new_y=old_y+self.change_y
-        prev_y=old_y+self.prev_y
 
-        # Did this update cause us to hit a wall?
+        # перевірка зіткнення зі стінами по x
         x_collide = pygame.sprite.spritecollide(self, walls, False)
         if x_collide:
-            # Whoops, hit a wall. Go back to the old position
-            self.rect.left=old_x
-            # self.rect.top=prev_y
-            # y_collide = pygame.sprite.spritecollide(self, walls, False)
-            # if y_collide:
-            #     # Whoops, hit a wall. Go back to the old position
-            #     self.rect.top=old_y
-            #     print('a')
+            self.rect.left = old_x
         else:
-
             self.rect.top = new_y
-
-            # Did this update cause us to hit a wall?
+            # перевірка зіткнення по y
             y_collide = pygame.sprite.spritecollide(self, walls, False)
             if y_collide:
-                # Whoops, hit a wall. Go back to the old position
-                self.rect.top=old_y
-                # self.rect.left=prev_x
-                # x_collide = pygame.sprite.spritecollide(self, walls, False)
-                # if x_collide:
-                #     # Whoops, hit a wall. Go back to the old position
-                #     self.rect.left=old_x
-                #     print('b')
+                self.rect.top = old_y
 
-        if gate != False:
-          gate_hit = pygame.sprite.spritecollide(self, gate, False)
-          if gate_hit:
+        # перевірка на ворота
+        if gate != False and pygame.sprite.spritecollide(self, gate, False):
             self.rect.left=old_x
             self.rect.top=old_y
 
-#Inheritime Player klassist
+# --- привиди: маршрути патрулювання ---
+Pinky_directions = [[0,-SPEED,4],[SPEED,0,9],[0,SPEED,11],[-SPEED,0,23],[0,SPEED,7],
+                    [SPEED,0,3],[0,-SPEED,3],[SPEED,0,19],[0,SPEED,3],[SPEED,0,3],
+                    [0,SPEED,3],[SPEED,0,3],[0,-SPEED,15],[-SPEED,0,7],[0,SPEED,3],
+                    [-SPEED,0,19],[0,-SPEED,11],[SPEED,0,9]]
+Blinky_directions = [[0,-SPEED,4],[SPEED,0,9],[0,SPEED,11],[SPEED,0,3],[0,SPEED,7],
+                     [-SPEED,0,11],[0,SPEED,3],[SPEED,0,15],[0,-SPEED,15],[SPEED,0,3],
+                     [0,-SPEED,11],[-SPEED,0,3],[0,-SPEED,11],[-SPEED,0,3],[0,-SPEED,3],
+                     [-SPEED,0,7],[0,-SPEED,3],[SPEED,0,15],[0,SPEED,15],[-SPEED,0,3],
+                     [0,SPEED,3],[-SPEED,0,3],[0,-SPEED,7],[-SPEED,0,3],[0,SPEED,7],
+                     [-SPEED,0,11],[0,-SPEED,7],[SPEED,0,5]]
+Inky_directions = [[SPEED,0,2],[0,-SPEED,4],[SPEED,0,10],[0,SPEED,7],[SPEED,0,3],[0,-SPEED,3],
+                   [SPEED,0,3],[0,-SPEED,15],[-SPEED,0,15],[0,SPEED,3],[SPEED,0,15],[0,SPEED,11],
+                   [-SPEED,0,3],[0,-SPEED,7],[-SPEED,0,11],[0,SPEED,3],[-SPEED,0,11],[0,SPEED,7],
+                   [-SPEED,0,3],[0,-SPEED,3],[-SPEED,0,3],[0,-SPEED,15],[SPEED,0,15],[0,SPEED,3],
+                   [-SPEED,0,15],[0,SPEED,11],[SPEED,0,3],[0,-SPEED,11],[SPEED,0,11],[0,SPEED,3],
+                   [SPEED,0,1]]
+Clyde_directions = [[-SPEED,0,2],[0,-SPEED,4],[SPEED,0,5],[0,SPEED,7],[-SPEED,0,11],[0,-SPEED,7],
+                    [-SPEED,0,3],[0,SPEED,7],[-SPEED,0,7],[0,SPEED,15],[SPEED,0,15],[0,-SPEED,3],
+                    [-SPEED,0,11],[0,-SPEED,7],[SPEED,0,3],[0,-SPEED,11],[SPEED,0,9]]
+
+# --- клас привида ---
 class Ghost(Player):
-    # Change the speed of the ghost
-    def changespeed(self,list,ghost,turn,steps,l):
-      try:
-        z=list[turn][2]
-        if steps < z:
-          self.change_x=list[turn][0]
-          self.change_y=list[turn][1]
-          steps+=1
-        else:
-          if turn < l:
-            turn+=1
-          elif ghost == "clyde":
-            turn = 2
-          else:
-            turn = 0
-          self.change_x=list[turn][0]
-          self.change_y=list[turn][1]
-          steps = 0
-        return [turn,steps]
-      except IndexError:
-         return [0,0]
+    def __init__(self, x, y, filename, ghost_type, difficulty):
+        super().__init__(x, y, filename)
+        self.ghost_type = ghost_type
+        self.difficulty = difficulty
+        
+        self.exit_target = (287, 199)  # куди виходить привид з будинку
+        self.state = "in_house" if self.ghost_type != "blinky" else "free"
 
-Pinky_directions = [
-[0,-30,4],
-[15,0,9],
-[0,15,11],
-[-15,0,23],
-[0,15,7],
-[15,0,3],
-[0,-15,3],
-[15,0,19],
-[0,15,3],
-[15,0,3],
-[0,15,3],
-[15,0,3],
-[0,-15,15],
-[-15,0,7],
-[0,15,3],
-[-15,0,19],
-[0,-15,11],
-[15,0,9]
-]
+        self.patrol_routes = {"blinky": Blinky_directions, "pinky": Pinky_directions, 
+                              "inky": Inky_directions, "clyde": Clyde_directions}
+        self.directions = self.patrol_routes.get(ghost_type, [])
+        self.dir_len = len(self.directions) - 1
+        self.turn = 0
+        self.steps = 0
 
-Blinky_directions = [
-[0,-15,4],
-[15,0,9],
-[0,15,11],
-[15,0,3],
-[0,15,7],
-[-15,0,11],
-[0,15,3],
-[15,0,15],
-[0,-15,15],
-[15,0,3],
-[0,-15,11],
-[-15,0,3],
-[0,-15,11],
-[-15,0,3],
-[0,-15,3],
-[-15,0,7],
-[0,-15,3],
-[15,0,15],
-[0,15,15],
-[-15,0,3],
-[0,15,3],
-[-15,0,3],
-[0,-15,7],
-[-15,0,3],
-[0,15,7],
-[-15,0,11],
-[0,-15,7],
-[15,0,5]
-]
+    # перевіряємо, чи привид бачить pacman
+    def can_see_pacman(self, pacman):
+        dist = math.hypot(self.rect.left - pacman.rect.left, self.rect.top - pacman.rect.top)
+        if self.difficulty == 1:
+            return dist <= 7 * SPEED
+        if self.difficulty == 2:
+            return dist <= 12 * SPEED
+        return True  # рівень 3 - завжди бачить
 
-Inky_directions = [
-[30,0,2],
-[0,-15,4],
-[15,0,10],
-[0,15,7],
-[15,0,3],
-[0,-15,3],
-[15,0,3],
-[0,-15,15],
-[-15,0,15],
-[0,15,3],
-[15,0,15],
-[0,15,11],
-[-15,0,3],
-[0,-15,7],
-[-15,0,11],
-[0,15,3],
-[-15,0,11],
-[0,15,7],
-[-15,0,3],
-[0,-15,3],
-[-15,0,3],
-[0,-15,15],
-[15,0,15],
-[0,15,3],
-[-15,0,15],
-[0,15,11],
-[15,0,3],
-[0,-15,11],
-[15,0,11],
-[0,15,3],
-[15,0,1],
-]
+    # отримуємо ціль для руху привида
+    def get_target(self, pacman, blinky=None):
+        if not self.can_see_pacman(pacman): return None
+        
+        if self.difficulty == 1 and self.ghost_type == "blinky":
+            return (pacman.rect.left, pacman.rect.top)
 
-Clyde_directions = [
-[-30,0,2],
-[0,-15,4],
-[15,0,5],
-[0,15,7],
-[-15,0,11],
-[0,-15,7],
-[-15,0,3],
-[0,15,7],
-[-15,0,7],
-[0,15,15],
-[15,0,15],
-[0,-15,3],
-[-15,0,11],
-[0,-15,7],
-[15,0,3],
-[0,-15,11],
-[15,0,9],
-]
+        if self.difficulty == 2:
+            if self.ghost_type == "blinky": return (pacman.rect.left, pacman.rect.top)
+            if self.ghost_type == "pinky": return (pacman.rect.left + pacman.change_x * 4, pacman.rect.top + pacman.change_y * 4)
 
-pl = len(Pinky_directions)-1
-bl = len(Blinky_directions)-1
-il = len(Inky_directions)-1
-cl = len(Clyde_directions)-1
+        if self.difficulty == 3:
+            if self.ghost_type == "blinky": return (pacman.rect.left, pacman.rect.top)
+            if self.ghost_type == "pinky": return (pacman.rect.left + pacman.change_x * 4, pacman.rect.top + pacman.change_y * 4)
+            if self.ghost_type == "inky": return (606 - pacman.rect.left, 606 - pacman.rect.top)
+            if self.ghost_type == "clyde":
+                dist = math.hypot(self.rect.left - pacman.rect.left, self.rect.top - pacman.rect.top)
+                return (30, 30) if dist < 8 * SPEED else (pacman.rect.left, pacman.rect.top)
+        
+        return None
 
-# Call this function so the Pygame library can initialize itself
+    # патруль за маршрутом, якщо немає цілі
+    def patrol(self):
+        try:
+            z = self.directions[self.turn][2]
+            if self.steps < z:
+                self.change_x, self.change_y = self.directions[self.turn][0], self.directions[self.turn][1]
+                self.steps += 1
+            else:
+                self.turn = (self.turn + 1) % (self.dir_len + 1)
+                self.change_x, self.change_y = self.directions[self.turn][0], self.directions[self.turn][1]
+                self.steps = 0
+        except IndexError:
+            return
+
+    # рух привида до цілі з перевіркою стін
+    def _pathfind_to_target(self, target, walls):
+        possible_moves = []
+        directions = [[0, -SPEED], [0, SPEED], [-SPEED, 0], [SPEED, 0]]
+        
+        # не можна рухатись назад
+        if self.change_x != 0: directions.remove([-self.change_x, 0])
+        if self.change_y != 0: directions.remove([0, -self.change_y])
+
+        for move_x, move_y in directions:
+            self.rect.left += move_x
+            self.rect.top += move_y
+            if not pygame.sprite.spritecollide(self, walls, False):
+                dist = abs(self.rect.left - target[0]) + abs(self.rect.top - target[1])
+                possible_moves.append(((move_x, move_y), dist))
+            self.rect.left -= move_x
+            self.rect.top -= move_y
+
+        if not possible_moves:
+            self.change_x, self.change_y = -self.change_x, -self.change_y
+            return
+
+        possible_moves.sort(key=lambda x: x[1])
+        self.change_x, self.change_y = possible_moves[0][0]
+
+    # оновлюємо логіку привида кожен кадр
+    def update_ai(self, pacman, walls, blinky_ref=None):
+        if self.state == "in_house":
+            self._pathfind_to_target(self.exit_target, walls)
+            if abs(self.rect.left - self.exit_target[0]) < SPEED and abs(self.rect.top - self.exit_target[1]) < SPEED:
+                self.rect.topleft = self.exit_target
+                self.state = "free"
+        elif self.state == "free":
+            target = self.get_target(pacman, blinky_ref)
+            if target is None: 
+                self.patrol()
+            else: 
+                self._pathfind_to_target(target, walls)
+
+# --- ініціалізація pygame ---
 pygame.init()
-  
-# Create an 606x606 sized screen
 screen = pygame.display.set_mode([606, 606])
-
-# This is a list of 'sprites.' Each block in the program is
-# added to this list. The list is managed by a class called 'RenderPlain.'
-
-
-# Set the title of the window
 pygame.display.set_caption('Pacman')
-
-# Create a surface we can draw on
-background = pygame.Surface(screen.get_size())
-
-# Used for converting color maps and such
-background = background.convert()
-  
-# Fill the screen with a black background
+background = pygame.Surface(screen.get_size()).convert()
 background.fill(black)
-
-
-
 clock = pygame.time.Clock()
-
-pygame.font.init()
 font = pygame.font.Font("freesansbold.ttf", 24)
 
-#default locations for Pacman and monstas
-w = 303-16 #Width
-p_h = (7*60)+19 #Pacman height
-m_h = (4*60)+19 #Monster height
-b_h = (3*60)+19 #Binky height
-i_w = 303-16-32 #Inky width
-c_w = 303+(32-16) #Clyde width
+# --- координати стартових позицій ---
+w, p_h = 303 - 16, (7 * 60) + 19
+m_h, b_h = (4 * 60) + 19, (3 * 60) + 19
+i_w, c_w = 303 - 16 - 32, 303 + (32 - 16)
 
-def startGame():
+# --- головна функція гри ---
+def startGame(difficulty=None):
+    if difficulty is None:
+        new_difficulty = 0
+        while new_difficulty not in [1, 2, 3]:
+            try:
+                new_difficulty = int(input("оберіть рівень складності (1-легкий, 2-середній, 3-складний): "))
+                if new_difficulty not in [1, 2, 3]: print("будь ласка, введіть число 1, 2, або 3.")
+            except ValueError:
+                print("це не число. будь ласка, введіть 1, 2, або 3.")
+        difficulty = new_difficulty
 
-  all_sprites_list = pygame.sprite.RenderPlain()
+    all_sprites_list, block_list = pygame.sprite.Group(), pygame.sprite.Group()
+    monsta_list, pacman_collide = pygame.sprite.Group(), pygame.sprite.Group()
+  
+    wall_list = setupRoomOne(all_sprites_list)
+    gate = setupGate(all_sprites_list)
 
-  block_list = pygame.sprite.RenderPlain()
-
-  monsta_list = pygame.sprite.RenderPlain()
-
-  pacman_collide = pygame.sprite.RenderPlain()
-
-  wall_list = setupRoomOne(all_sprites_list)
-
-  gate = setupGate(all_sprites_list)
-
-
-  p_turn = 0
-  p_steps = 0
-
-  b_turn = 0
-  b_steps = 0
-
-  i_turn = 0
-  i_steps = 0
-
-  c_turn = 0
-  c_steps = 0
-
-
-  # Create the player paddle object
-  Pacman = Player( w, p_h, "images/Trollman.png" )
-  all_sprites_list.add(Pacman)
-  pacman_collide.add(Pacman)
+    Pacman = Player(w, p_h, "images/pacman.png")
+    all_sprites_list.add(Pacman); pacman_collide.add(Pacman)
    
-  Blinky=Ghost( w, b_h, "images/Blinky.png" )
-  monsta_list.add(Blinky)
-  all_sprites_list.add(Blinky)
+    Blinky = Ghost(w, b_h, "images/Blinky.png", "blinky", difficulty)
+    Pinky = Ghost(w, m_h, "images/Pinky.png", "pinky", difficulty)
+    Inky = Ghost(i_w, m_h, "images/Inky.png", "inky", difficulty)
+    Clyde = Ghost(c_w, m_h, "images/Clyde.png", "clyde", difficulty)
+  
+    ghosts = [Blinky, Pinky, Inky, Clyde]
+    for ghost in ghosts:
+        monsta_list.add(ghost); all_sprites_list.add(ghost)
 
-  Pinky=Ghost( w, m_h, "images/Pinky.png" )
-  monsta_list.add(Pinky)
-  all_sprites_list.add(Pinky)
-   
-  Inky=Ghost( i_w, m_h, "images/Inky.png" )
-  monsta_list.add(Inky)
-  all_sprites_list.add(Inky)
-   
-  Clyde=Ghost( c_w, m_h, "images/Clyde.png" )
-  monsta_list.add(Clyde)
-  all_sprites_list.add(Clyde)
-
-  # Draw the grid
-  for row in range(19):
-      for column in range(19):
-          if (row == 7 or row == 8) and (column == 8 or column == 9 or column == 10):
-              continue
-          else:
+    # розставляємо точки
+    for row in range(19):
+        for column in range(19):
+            if (row in [7, 8]) and (column in [8, 9, 10]): continue
             block = Block(yellow, 4, 4)
+            block.rect.x, block.rect.y = (30*column+6)+26, (30*row+6)+26
+            if not pygame.sprite.spritecollide(block, wall_list, False) and not pygame.sprite.spritecollide(block, pacman_collide, False):
+                block_list.add(block); all_sprites_list.add(block)
 
-            # Set a random location for the block
-            block.rect.x = (30*column+6)+26
-            block.rect.y = (30*row+6)+26
+    bll = len(block_list)
+    score = 0
+    done = False
 
-            b_collide = pygame.sprite.spritecollide(block, wall_list, False)
-            p_collide = pygame.sprite.spritecollide(block, pacman_collide, False)
-            if b_collide:
-              continue
-            elif p_collide:
-              continue
-            else:
-              # Add the block to the list of objects
-              block_list.add(block)
-              all_sprites_list.add(block)
-
-  bll = len(block_list)
-
-  score = 0
-
-  done = False
-
-  i = 0
-
-  while done == False:
-      # ALL EVENT PROCESSING SHOULD GO BELOW THIS COMMENT
-      for event in pygame.event.get():
-          if event.type == pygame.QUIT:
-              done=True
-
-          if event.type == pygame.KEYDOWN:
-              if event.key == pygame.K_LEFT:
-                  Pacman.changespeed(-30,0)
-              if event.key == pygame.K_RIGHT:
-                  Pacman.changespeed(30,0)
-              if event.key == pygame.K_UP:
-                  Pacman.changespeed(0,-30)
-              if event.key == pygame.K_DOWN:
-                  Pacman.changespeed(0,30)
-
-          if event.type == pygame.KEYUP:
-              if event.key == pygame.K_LEFT:
-                  Pacman.changespeed(30,0)
-              if event.key == pygame.K_RIGHT:
-                  Pacman.changespeed(-30,0)
-              if event.key == pygame.K_UP:
-                  Pacman.changespeed(0,30)
-              if event.key == pygame.K_DOWN:
-                  Pacman.changespeed(0,-30)
+    while not done:
+        # обробка подій клавіатури
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT: done=True
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_LEFT: Pacman.changespeed(-SPEED,0)
+                if event.key == pygame.K_RIGHT: Pacman.changespeed(SPEED,0)
+                if event.key == pygame.K_UP: Pacman.changespeed(0,-SPEED)
+                if event.key == pygame.K_DOWN: Pacman.changespeed(0,SPEED)
+            if event.type == pygame.KEYUP:
+                if event.key == pygame.K_LEFT: Pacman.changespeed(SPEED,0)
+                if event.key == pygame.K_RIGHT: Pacman.changespeed(-SPEED,0)
+                if event.key == pygame.K_UP: Pacman.changespeed(0,SPEED)
+                if event.key == pygame.K_DOWN: Pacman.changespeed(0,-SPEED)
           
-      # ALL EVENT PROCESSING SHOULD GO ABOVE THIS COMMENT
-   
-      # ALL GAME LOGIC SHOULD GO BELOW THIS COMMENT
-      Pacman.update(wall_list,gate)
+        Pacman.update(wall_list,gate)
 
-      returned = Pinky.changespeed(Pinky_directions,False,p_turn,p_steps,pl)
-      p_turn = returned[0]
-      p_steps = returned[1]
-      Pinky.changespeed(Pinky_directions,False,p_turn,p_steps,pl)
-      Pinky.update(wall_list,False)
-
-      returned = Blinky.changespeed(Blinky_directions,False,b_turn,b_steps,bl)
-      b_turn = returned[0]
-      b_steps = returned[1]
-      Blinky.changespeed(Blinky_directions,False,b_turn,b_steps,bl)
-      Blinky.update(wall_list,False)
-
-      returned = Inky.changespeed(Inky_directions,False,i_turn,i_steps,il)
-      i_turn = returned[0]
-      i_steps = returned[1]
-      Inky.changespeed(Inky_directions,False,i_turn,i_steps,il)
-      Inky.update(wall_list,False)
-
-      returned = Clyde.changespeed(Clyde_directions,"clyde",c_turn,c_steps,cl)
-      c_turn = returned[0]
-      c_steps = returned[1]
-      Clyde.changespeed(Clyde_directions,"clyde",c_turn,c_steps,cl)
-      Clyde.update(wall_list,False)
-
-      # See if the Pacman block has collided with anything.
-      blocks_hit_list = pygame.sprite.spritecollide(Pacman, block_list, True)
-       
-      # Check the list of collisions.
-      if len(blocks_hit_list) > 0:
-          score +=len(blocks_hit_list)
+        # оновлюємо привидів
+        Blinky.update_ai(Pacman, wall_list)
+        Pinky.update_ai(Pacman, wall_list)
+        Inky.update_ai(Pacman, wall_list, Blinky)
+        Clyde.update_ai(Pacman, wall_list)
+        for ghost in ghosts: ghost.update(wall_list, False)
       
-      # ALL GAME LOGIC SHOULD GO ABOVE THIS COMMENT
-   
-      # ALL CODE TO DRAW SHOULD GO BELOW THIS COMMENT
-      screen.fill(black)
-        
-      wall_list.draw(screen)
-      gate.draw(screen)
-      all_sprites_list.draw(screen)
-      monsta_list.draw(screen)
-
-      text=font.render("Score: "+str(score)+"/"+str(bll), True, red)
-      screen.blit(text, [10, 10])
-
-      if score == bll:
-        doNext("Congratulations, you won!",145,all_sprites_list,block_list,monsta_list,pacman_collide,wall_list,gate)
-
-      monsta_hit_list = pygame.sprite.spritecollide(Pacman, monsta_list, False)
-
-      if monsta_hit_list:
-        doNext("Game Over",235,all_sprites_list,block_list,monsta_list,pacman_collide,wall_list,gate)
-
-      # ALL CODE TO DRAW SHOULD GO ABOVE THIS COMMENT
+        # рахунок
+        score += len(pygame.sprite.spritecollide(Pacman, block_list, True))
       
-      pygame.display.flip()
-    
-      clock.tick(10)
+        screen.fill(black)
+        wall_list.draw(screen)
+        gate.draw(screen)
+        all_sprites_list.draw(screen)
+        text=font.render("score: "+str(score)+"/"+str(bll), True, red)
+        screen.blit(text, [10, 10])
 
-def doNext(message,left,all_sprites_list,block_list,monsta_list,pacman_collide,wall_list,gate):
-  while True:
-      # ALL EVENT PROCESSING SHOULD GO BELOW THIS COMMENT
-      for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-          pygame.quit()
-        if event.type == pygame.KEYDOWN:
-          if event.key == pygame.K_ESCAPE:
-            pygame.quit()
-          if event.key == pygame.K_RETURN:
-            del all_sprites_list
-            del block_list
-            del monsta_list
-            del pacman_collide
-            del wall_list
-            del gate
-            startGame()
+        # перемога
+        if score == bll:
+            doNext("congratulations, you won!",145, difficulty); done = True 
+        # поразка
+        if pygame.sprite.spritecollide(Pacman, monsta_list, False):
+            doNext("game over",235, difficulty); done = True 
+      
+        pygame.display.flip()
+        clock.tick(10)
 
-      #Grey background
-      w = pygame.Surface((400,200))  # the size of your rect
-      w.set_alpha(10)                # alpha level
-      w.fill((128,128,128))           # this fills the entire surface
-      screen.blit(w, (100,200))    # (0,0) are the top-left coordinates
+# екран після гри
+def doNext(message, left, difficulty):
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT: pygame.quit(); exit() 
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE: pygame.quit(); exit()
+                if event.key == pygame.K_RETURN: startGame(difficulty); return 
 
-      #Won or lost
-      text1=font.render(message, True, white)
-      screen.blit(text1, [left, 233])
-
-      text2=font.render("To play again, press ENTER.", True, white)
-      screen.blit(text2, [135, 303])
-      text3=font.render("To quit, press ESCAPE.", True, white)
-      screen.blit(text3, [165, 333])
-
-      pygame.display.flip()
-
-      clock.tick(10)
+        w = pygame.Surface((400,200)); w.set_alpha(10); w.fill((128,128,128)); screen.blit(w, (100,200))
+        text1=font.render(message, True, white); screen.blit(text1, [left, 233])
+        text2=font.render("to play again, press enter.", True, white); screen.blit(text2, [135, 303])
+        text3=font.render("to quit, press escape.", True, white); screen.blit(text3, [165, 333])
+        pygame.display.flip()
+        clock.tick(10)
 
 startGame()
-
 pygame.quit()

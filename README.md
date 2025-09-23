@@ -1,32 +1,83 @@
-### Pacman in Python with PyGame
+# Удосконалена версія гри Пакмен, що демонструє емерджентну поведінку через прості правила.
 
-This is a very minimal implementation of the Pacman game, having only one level and without ghosts strategy, not even with random movements (yes, the routes are programmed). However, we may improve this game in the future and everyone else interested can feel free to fork and contribute to this project.
+## Особливості
 
-Download installer from here: https://github.com/hbokmann/Pacman/blob/master/pacman.exe
+- **Адаптивні привиди**: кожен має унікальну стратегію поведінки
+- **Три рівні складності**: від простого патрулювання до координованого полювання
+- **Реалістичні обмеження**: радіус бачення, кут огляду, втрата сигналу
+- **Емерджентна поведінка**: складна групова тактика з простих індивідуальних правил
 
-![Pacman Game Window](https://raw.github.com/hbokmann/Pacman/master/images/pacman.jpg)
+## Встановлення
 
+```bash
+pip install pygame
+```
 
-# Future development
+## Запуск
 
-* Fix Pacman's movement
-* Ghosts moving algorithm and artificial intelligence
-* Better design
-* Better algorithm for the walls
-* Additional levels?
+```bash
+python pacman.py
+```
+При запуску оберіть рівень складності (1-3).
 
+## Керування
 
-Tested with [PyGame 1.9](http://pygame.org/ftp/pygame-1.9.2a0.win32-py3.2.msi ) and [Python 3.2 32bit](http://www.python.org/ftp/python/3.2.3/python-3.2.3.msi)
+- **Стрілки**: рух Пакмена
+- **Enter**: перезапуск гри після завершення
+- **Escape**: вихід з гри
 
+## Рівні складності
 
-### Additional resources
-* [Pac-Man Dossier - strategy of the ghosts movement](http://home.comcast.net/~jpittman2/pacman/pacmandossier.html)
-* [HTML5 Pacman](http://arandomurl.com/2010/07/25/html5-pacman.html)
-* [PyGame tutorials](http://programarcadegames.com/index.php?lang=en)
-* [How To Write a Pacman Game in JavaScript](http://www.masswerk.at/JavaPac/pacman-howto.html)
-* [Original Pacman game](http://originalpacman.com/)
+### Рівень 1 - Легкий
+- активний тільки червоний привид (Blinky), решта патрулюють
+- обмежений радіус бачення (7 * SPEED пікселів)
+- випадкова втрата сигналу
 
+### Рівень 2 - Середній  
+- активні Blinky та Pinky, решта патрулюють
+- розширений радіус бачення (12 * SPEED пікселів)
 
+### Рівень 3 - Складний
+- всі чотири привиди активні
+- необмежене бачення
+- повна координація між привидами
 
-### Support or Contact
-Twitter: https://twitter.com/hbokmann
+## Стратегії привидів
+
+**Blinky (червоний)** - агресор
+- пряме переслідування Пакмена
+
+**Pinky (рожевий)** - засідник
+- намагається перехопити Пакмена, цілячись на 4 кроки вперед
+
+**Inky (блакитний)** - тактик
+- використовує дзеркальну стратегію відносно центру поля
+
+**Clyde (помаранчевий)** - хаотик
+- наближається коли далеко, тікає коли близько
+
+## Технічні деталі
+
+- Мова: Python 3
+- Бібліотека: Pygame
+- Навігація: Мангеттенська відстань (спосіб вимірювати відстань на сітці, де можна рухатися лише по горизонталі та вертикалі)
+
+## Структура проекту
+
+```
+pacman/
+├── pacman.py          
+├── images/             
+│   ├── Trollman.png
+│   ├── Blinky.png
+│   ├── Pinky.png
+│   ├── Inky.png
+|   ├── Clyde.png
+│   └── pacman.png
+├── pacman.mp3          
+└── freesansbold.ttf    
+```
+
+## Мета проекту
+
+Демонстрація концепції емерджентної поведінки, де прості правила окремих агентів створюють складну колективну динаміку без централізованого управління.
